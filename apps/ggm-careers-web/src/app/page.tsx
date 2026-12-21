@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import Image from 'next/image';
 import { supabase } from '../lib/supabase';
 
 export const revalidate = 0;
@@ -58,102 +57,46 @@ export default async function JobBoardPage() {
     <div className="space-y-12">
       {/* HERO BANNER SECTION */}
       <div className="relative rounded-3xl bg-gradient-to-br from-slate-950 via-[#0F294A] to-slate-950 text-white p-8 md:p-12 shadow-xl overflow-hidden border border-slate-800">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 bg-white/10 border border-white/15 px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-200">
-              <span className="w-2 h-2 rounded-full bg-white"></span>
-              Golden Glades Middle • HR &amp; Recruitment
-            </div>
-
-            <div className="space-y-3">
-              <h1 className="text-3xl md:text-5xl font-black tracking-tight leading-tight">
-                Empowering Leaders. Inspiring Excellence.
-              </h1>
-              <p className="text-slate-300 text-base md:text-lg leading-relaxed max-w-2xl font-normal">
-                Join our faculty, student services, and campus leadership teams at Golden Glades Middle.
-                All applications are verified through Roblox and Discord.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              <a
-                href="#departments"
-                className="bg-white hover:bg-slate-100 text-[#0F294A] font-bold text-sm px-6 py-3 rounded-xl transition shadow-lg"
-              >
-                Browse Departments ↓
-              </a>
-              <a
-                href="#open-roles"
-                className="bg-slate-900/70 hover:bg-slate-800 text-white border border-slate-700 font-bold text-sm px-6 py-3 rounded-xl transition"
-              >
-                View Open Roles
-              </a>
-            </div>
-
-            {/* LIVE DATABASE STATS */}
-            <div className="pt-2 grid grid-cols-2 gap-4 max-w-md">
-              <div className="bg-slate-950/60 border border-slate-700/80 backdrop-blur-sm rounded-2xl p-4">
-                <span className="text-3xl font-black text-white block">{totalOpenings}</span>
-                <span className="text-slate-300 text-xs font-bold uppercase tracking-wider">Active Job Openings</span>
-              </div>
-              <div className="bg-slate-950/60 border border-slate-700/80 backdrop-blur-sm rounded-2xl p-4">
-                <span className="text-3xl font-black text-white block">{departments.length}</span>
-                <span className="text-slate-300 text-xs font-bold uppercase tracking-wider">Departments Hiring</span>
-              </div>
-            </div>
+        <div className="max-w-3xl space-y-6">
+          <div className="inline-flex items-center gap-2 bg-white/10 border border-white/15 px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-200">
+            <span className="w-2 h-2 rounded-full bg-white"></span>
+            Golden Glades Middle • HR &amp; Recruitment
           </div>
 
-          {/* VERIFICATION & ELIGIBILITY PANEL */}
-          <div className="lg:col-span-5">
-            <div className="rounded-3xl bg-slate-950/70 border border-slate-700/70 backdrop-blur-md p-6 md:p-7 space-y-5 shadow-2xl">
-              <div className="flex items-center gap-3">
-                <Image
-                  src="/logo.png"
-                  alt="Golden Glades Middle School logo"
-                  width={44}
-                  height={44}
-                  className="object-contain"
-                  priority
-                />
-                <div>
-                  <h2 className="text-base font-bold text-white">Before You Apply</h2>
-                  <p className="text-xs text-slate-400">Required checks for all applicants</p>
-                </div>
-              </div>
+          <div className="space-y-3">
+            <h1 className="text-3xl md:text-5xl font-black tracking-tight leading-tight">
+              Empowering Leaders. Inspiring Excellence.
+            </h1>
+            <p className="text-slate-300 text-base md:text-lg leading-relaxed max-w-2xl font-normal">
+              Join our faculty, student services, and campus leadership teams at Golden Glades Middle.
+              All applications are verified through Roblox and Discord.
+            </p>
+          </div>
 
-              <ul className="space-y-3 text-xs text-slate-200">
-                <li className="flex items-start gap-2.5">
-                  <span className="mt-0.5 text-white font-bold">✓</span>
-                  <span>Valid Roblox account linked for Group ID <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">8284465</code> verification.</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="mt-0.5 text-white font-bold">✓</span>
-                  <span>Active Discord account in our server to receive status updates and use <code className="bg-white/10 px-1.5 py-0.5 rounded font-mono">/myhistory</code>.</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="mt-0.5 text-white font-bold">✓</span>
-                  <span>Agreement to follow the Golden Glades Middle Code of Conduct and Staff Handbook.</span>
-                </li>
-              </ul>
+          <div className="flex flex-wrap items-center gap-4 pt-1">
+            <a
+              href="#departments"
+              className="bg-white hover:bg-slate-100 text-[#0F294A] font-bold text-sm px-6 py-3 rounded-xl transition shadow-lg"
+            >
+              Browse Departments ↓
+            </a>
+            <a
+              href="#open-roles"
+              className="bg-slate-900/70 hover:bg-slate-800 text-white border border-slate-700 font-bold text-sm px-6 py-3 rounded-xl transition"
+            >
+              View Open Roles
+            </a>
+          </div>
 
-              <div className="pt-2 flex flex-wrap gap-2.5">
-                <a
-                  href="https://account.goldengladesms.org"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 text-center bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-semibold px-4 py-2.5 rounded-xl transition"
-                >
-                  Account Portal ↗
-                </a>
-                <a
-                  href="https://docs.google.com/document/d/1Xnj7lx0IUZkjOiRcJS3ilMJSTYzlpuZSFnpbgfa1EK8/edit?usp=sharing"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 text-center bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl transition"
-                >
-                  Code of Conduct ↗
-                </a>
-              </div>
+          {/* LIVE DATABASE STATS */}
+          <div className="pt-2 grid grid-cols-2 gap-4 max-w-md">
+            <div className="bg-slate-950/60 border border-slate-700/80 backdrop-blur-sm rounded-2xl p-4">
+              <span className="text-3xl font-black text-white block">{totalOpenings}</span>
+              <span className="text-slate-300 text-xs font-bold uppercase tracking-wider">Active Job Openings</span>
+            </div>
+            <div className="bg-slate-950/60 border border-slate-700/80 backdrop-blur-sm rounded-2xl p-4">
+              <span className="text-3xl font-black text-white block">{departments.length}</span>
+              <span className="text-slate-300 text-xs font-bold uppercase tracking-wider">Departments Hiring</span>
             </div>
           </div>
         </div>
@@ -284,7 +227,7 @@ export default async function JobBoardPage() {
         <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
           <h4 className="font-bold text-slate-900 text-sm">Can I apply for more than one role?</h4>
           <p className="text-xs text-slate-600 leading-relaxed">
-            Yes, as long as you meet the requirements for each position. Submit separate applications under the matching department.
+            No. Applicants may only submit an application for one role at a time. Please choose the position that best fits your experience before submitting.
           </p>
         </div>
         <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
