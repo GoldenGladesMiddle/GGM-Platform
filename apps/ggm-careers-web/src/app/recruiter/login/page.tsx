@@ -140,8 +140,8 @@ export default function RecruiterLoginPage() {
       </div>
 
       {/* AUTHORIZED PERSONNEL DISCLAIMER */}
-      <div className="flex items-start gap-3 p-4 rounded-2xl bg-[#0F294A]/5 border border-[#0F294A]/20 text-[#0F294A]">
-        <span className="text-lg leading-none" aria-hidden="true">🔒</span>
+      <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
+        <span className="text-lg leading-none">🔒</span>
         <p className="text-xs leading-relaxed font-medium">
           This portal is restricted to authorized internal personnel only. Unauthorized access attempts are monitored and recorded.
         </p>
