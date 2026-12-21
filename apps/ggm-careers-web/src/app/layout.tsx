@@ -4,7 +4,7 @@ import Image from 'next/image';
 import HeaderNav from '../components/HeaderNav';
 
 export const metadata = {
-  title: 'Golden Glades Careers | Employment Portal',
+  title: 'Golden Glades Middle School | Employment Portal',
   description: 'Explore certified instructional, administrative, and support opportunities at Golden Glades Middle.',
 };
 
@@ -52,7 +52,7 @@ export default function RootLayout({
                 priority
               />
               <div>
-                <h1 className="font-extrabold text-slate-900 text-base leading-tight">Golden Glades Careers</h1>
+                <h1 className="font-extrabold text-slate-900 text-base leading-tight">Golden Glades Middle School</h1>
                 <p className="text-[10px] text-blue-900 font-bold uppercase tracking-wider">EMPLOYMENT OPPORTUNITIES PORTAL</p>
               </div>
             </div>
