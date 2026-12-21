@@ -9,12 +9,14 @@ import { hasRecruiterAccess } from '@/lib/recruiterAccess';
 
 // ---- EDIT THESE ----
 // Direct link to your Discord support / ticket channel (right-click the channel > Copy Link).
-const DISCORD_SUPPORT_URL = 'https://discord.com/channels/YOUR_SERVER_ID/YOUR_TICKET_CHANNEL_ID';
+const DISCORD_SUPPORT_URL = 'https://discord.com/channels/1284479700382781472/1284492164293722122';
 // Link to your internal HR Data Privacy Policy page.
-const PRIVACY_URL = '/privacy';
+const PRIVACY_URL = 'https://docs.google.com/document/d/1wuO3fzngDVr9Mi_JVIadPLTH62Olui7VCmS6JYviJqw/edit?usp=sharing';
+// Link to your Account Manager portal for self-service password/login management.
+const ACCOUNT_PORTAL_URL = 'https://account.goldengladesms.org';
 // If someone types a plain username (no @), this domain is added to build their login email.
-// Create their Supabase account with that same email, e.g. alex@recruiters.goldenglades.local
-const USERNAME_EMAIL_DOMAIN = 'recruiters.goldenglades.local';
+// Create their Supabase account with that same email, e.g. alex@goldengladesms.org
+const USERNAME_EMAIL_DOMAIN = 'goldengladesms.org';
 // --------------------
 
 export default function RecruiterLoginPage() {
@@ -130,14 +132,16 @@ export default function RecruiterLoginPage() {
           priority
         />
         <div className="space-y-1">
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Recruiter & Staff Management Portal</h1>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+            Recruiter &amp; Staff Management Portal
+          </h1>
           <p className="text-slate-500 text-sm">Golden Glades Middle School Human Resources</p>
         </div>
       </div>
 
       {/* AUTHORIZED PERSONNEL DISCLAIMER */}
-      <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
-        <span className="text-lg leading-none">🔒</span>
+      <div className="flex items-start gap-3 p-4 rounded-2xl bg-[#0F294A]/5 border border-[#0F294A]/20 text-[#0F294A]">
+        <span className="text-lg leading-none" aria-hidden="true">🔒</span>
         <p className="text-xs leading-relaxed font-medium">
           This portal is restricted to authorized internal personnel only. Unauthorized access attempts are monitored and recorded.
         </p>
@@ -146,7 +150,7 @@ export default function RecruiterLoginPage() {
       {/* LOGIN CARD */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-5">
         {notice && (
-          <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs font-medium">
+          <div className="p-3 rounded-xl bg-slate-100 border border-slate-300 text-[#0F294A] text-xs font-medium">
             {notice}
           </div>
         )}
@@ -171,8 +175,8 @@ export default function RecruiterLoginPage() {
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="you@example.com or username"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-900/30"
+                placeholder="you@goldengladesms.org or username"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F294A]/30 focus:border-[#0F294A]"
               />
             </div>
 
@@ -190,7 +194,7 @@ export default function RecruiterLoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="w-full pl-4 pr-11 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-900/30"
+                  className="w-full pl-4 pr-11 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F294A]/30 focus:border-[#0F294A]"
                 />
                 <button
                   type="button"
@@ -215,7 +219,7 @@ export default function RecruiterLoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full px-6 py-3 bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm rounded-xl transition shadow disabled:opacity-60"
+              className="w-full px-6 py-3 bg-[#0F294A] hover:bg-slate-900 text-white font-bold text-sm rounded-xl transition shadow disabled:opacity-60"
             >
               {loading ? 'Signing in...' : 'Log In to Recruiter Workspace'}
             </button>
@@ -241,13 +245,13 @@ export default function RecruiterLoginPage() {
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
               placeholder="123456"
-              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-center text-xl tracking-[0.5em] font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-900/30"
+              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-center text-xl tracking-[0.5em] font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0F294A]/30 focus:border-[#0F294A]"
             />
 
             <button
               type="submit"
               disabled={loading || code.length !== 6}
-              className="w-full px-6 py-3 bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm rounded-xl transition shadow disabled:opacity-60"
+              className="w-full px-6 py-3 bg-[#0F294A] hover:bg-slate-900 text-white font-bold text-sm rounded-xl transition shadow disabled:opacity-60"
             >
               {loading ? 'Verifying...' : 'Verify & Continue'}
             </button>
@@ -268,30 +272,45 @@ export default function RecruiterLoginPage() {
       </div>
 
       {/* DISCORD SUPPORT CALLOUT */}
-      <div className="bg-slate-900 rounded-3xl p-5 text-center space-y-3">
+      <div className="bg-[#0b1329] rounded-3xl p-5 text-center space-y-3 border border-slate-800">
         <div className="space-y-1">
           <h2 className="text-sm font-bold text-white">Forgot your password or locked out?</h2>
           <p className="text-xs text-slate-400 leading-relaxed">
-            Password resets and access provisioning are handled manually by IT support. Open a support ticket in our Discord server and a team member will help you.
+            Manage your password and linked accounts in the Account Portal, or open a support ticket in Discord for manual access help.
           </p>
         </div>
-        <a
-          href={DISCORD_SUPPORT_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#5865F2] hover:bg-[#4752C4] text-white font-bold text-xs rounded-xl transition"
-        >
-          Open a Support Ticket in Discord →
-        </a>
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+          <a
+            href={ACCOUNT_PORTAL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white hover:bg-slate-100 text-[#0F294A] font-bold text-xs rounded-xl transition"
+          >
+            Account Portal ↗
+          </a>
+          <a
+            href={DISCORD_SUPPORT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#5865F2] hover:bg-[#4752C4] text-white font-bold text-xs rounded-xl transition"
+          >
+            Discord Support Ticket →
+          </a>
+        </div>
       </div>
 
       {/* FOOTER LINKS */}
       <div className="flex items-center justify-center gap-4 text-xs text-slate-500">
-        <Link href={PRIVACY_URL} className="hover:text-slate-900 transition">
+        <a
+          href={PRIVACY_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hover:text-[#0F294A] transition"
+        >
           HR Data Privacy Policy
-        </Link>
+        </a>
         <span className="text-slate-300">|</span>
-        <Link href="/" className="hover:text-slate-900 transition">
+        <Link href="/" className="hover:text-[#0F294A] transition">
           Back to Careers Site
         </Link>
       </div>
