@@ -13,7 +13,7 @@ interface Application {
   sub_department: string;
   applicant_id: string;
   applicant_name: string;
-  form_data?: any;
+  form_data?: Record<string, any> | null;
   status?: string;
   submitted_at: string;
   updated_at?: string;
@@ -93,6 +93,7 @@ export default function RecruiterPortalPage() {
   const [loading, setLoading] = useState(true);
   const [authorized, setAuthorized] = useState(false);
   const [applications, setApplications] = useState<Application[]>([]);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | Stage>('all');
   const [deptFilter, setDeptFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -102,51 +103,80 @@ export default function RecruiterPortalPage() {
   const [roblox, setRoblox] = useState<Record<string, RobloxInfo | null>>({});
   const requestedRef = useRef<Set<string>>(new Set());
 
+  async function getToken() {
+    const { data: { session } } = await supabase.auth.getSession();
+    return session?.access_token ?? null;
+  }
+
+  async function fetchApplications() {
+    setFetchError(null);
+    const { data, error } = await supabase
+      .from('applications')
+      .select('*')
+      .order('submitted_at', { ascending: false });
+
+    if (!error && data) {
+      setApplications(data);
+    } else {
+      console.error('Error fetching recruiter applications:', error);
+      setFetchError('Could not load applications from Supabase.');
+    }
+  }
+
   useEffect(() => {
+    let cancelled = false;
+
     async function verifyAccess() {
       const { data: { session } } = await supabase.auth.getSession();
 
       if (!session) {
-        router.push('/recruiter/login');
+        if (!cancelled) router.push('/recruiter/login');
         return;
       }
 
       const u = session.user;
-      setCurrentUser({
-        id: u.id,
-        name:
-          u.user_metadata?.custom_claims?.global_name ||
-          u.user_metadata?.full_name ||
-          u.user_metadata?.name ||
-          u.email ||
-          'Recruiter',
-      });
+      if (!cancelled) {
+        setCurrentUser({
+          id: u.id,
+          name:
+            u.user_metadata?.custom_claims?.global_name ||
+            u.user_metadata?.full_name ||
+            u.user_metadata?.name ||
+            u.email ||
+            'Recruiter',
+        });
+      }
 
       try {
         // If this account has MFA set up but the second step wasn't completed, send them back to log in.
         const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
         if (aal && aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
-          router.push('/recruiter/login');
+          if (!cancelled) router.push('/recruiter/login');
           return;
         }
 
         const allowed = await hasRecruiterAccess(u);
+        if (cancelled) return;
+
         if (allowed) {
           setAuthorized(true);
-          fetchApplications();
+          await fetchApplications();
         } else {
           setAuthorized(false);
         }
       } catch (err) {
         // Fail closed: if we can't verify the role, don't show the dashboard.
         console.error('Role verification error:', err);
-        setAuthorized(false);
+        if (!cancelled) setAuthorized(false);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     verifyAccess();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   // Auto sign-out after 30 minutes of inactivity.
@@ -173,6 +203,16 @@ export default function RecruiterPortalPage() {
       events.forEach((ev) => window.removeEventListener(ev, reset));
     };
   }, [authorized, router]);
+
+  // Close scorecard drawer on Escape.
+  useEffect(() => {
+    if (!selectedApp) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedApp(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedApp]);
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -221,30 +261,13 @@ export default function RecruiterPortalPage() {
     })();
   }, [applications, authorized]);
 
-  async function getToken() {
-    const { data: { session } } = await supabase.auth.getSession();
-    return session?.access_token ?? null;
-  }
-
-  async function fetchApplications() {
-    const { data, error } = await supabase
-      .from('applications')
-      .select('*')
-      .order('submitted_at', { ascending: false });
-
-    if (!error && data) {
-      setApplications(data);
-    } else {
-      console.error('Error fetching recruiter applications:', error);
-    }
-  }
-
   const patchApp = async (id: string, patch: Record<string, any>) => {
     setActionLoading(true);
 
+    const payload = { ...patch, updated_at: new Date().toISOString() };
     const { error } = await supabase
       .from('applications')
-      .update(patch)
+      .update(payload)
       .eq('id', id);
 
     if (error) {
@@ -257,7 +280,7 @@ export default function RecruiterPortalPage() {
     await fetchApplications();
 
     if (selectedApp && selectedApp.id === id) {
-      setSelectedApp((prev) => (prev ? { ...prev, ...patch } : null));
+      setSelectedApp((prev) => (prev ? { ...prev, ...payload } : null));
     }
 
     setActionLoading(false);
@@ -267,6 +290,7 @@ export default function RecruiterPortalPage() {
 
   const claimApp = (app: Application, claim: boolean) => {
     if (!currentUser) return;
+    if (claim && app.claimed_by && app.claimed_by !== currentUser.id) return;
     return patchApp(
       app.id,
       claim
@@ -313,7 +337,9 @@ export default function RecruiterPortalPage() {
       const matchRoblox = getRobloxName(app).toLowerCase().includes(q);
       const matchDiscord = (app.applicant_id || '').toLowerCase().includes(q);
       const matchId = (app.tracking_id || app.id)?.toLowerCase().includes(q);
-      const matchDept = (app.department || '').toLowerCase().includes(q) || (app.sub_department || '').toLowerCase().includes(q);
+      const matchDept =
+        (app.department || '').toLowerCase().includes(q) ||
+        (app.sub_department || '').toLowerCase().includes(q);
       return matchName || matchRoblox || matchDiscord || matchId || matchDept;
     }
 
@@ -416,6 +442,13 @@ export default function RecruiterPortalPage() {
         </div>
       </div>
 
+      {fetchError && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-between">
+          <span>{fetchError}</span>
+          <button onClick={fetchApplications} className="underline">Retry</button>
+        </div>
+      )}
+
       {/* TITLE + SEARCH + DEPARTMENT FILTER */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
         <div>
@@ -425,6 +458,7 @@ export default function RecruiterPortalPage() {
 
         <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
           <select
+            aria-label="Filter by department"
             value={deptFilter}
             onChange={(e) => setDeptFilter(e.target.value)}
             className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900/20"
@@ -546,7 +580,7 @@ export default function RecruiterPortalPage() {
                           )}
                         </td>
                         <td className="p-4">
-                          <div className="font-bold text-slate-900">@{robloxName}</div>
+                          <div className="font-bold text-slate-900">@{robloxName || app.applicant_name || 'Unknown'}</div>
                           <div className="text-[11px] text-slate-400 font-mono">Discord ID: {app.applicant_id || 'N/A'}</div>
                           <div className="text-[11px] text-slate-400 font-mono">#{app.tracking_id || app.id.substring(0, 8)}</div>
                         </td>
@@ -597,6 +631,7 @@ export default function RecruiterPortalPage() {
                               Approve
                             </button>
                             <select
+                              aria-label={`Move ${robloxName || app.applicant_name} to stage`}
                               disabled={actionLoading}
                               value=""
                               onChange={(e) => {
@@ -674,8 +709,8 @@ export default function RecruiterPortalPage() {
             <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Submissions by Department</h4>
             <div className="space-y-3">
               {Object.keys(departmentCounts).length > 0 ? (
-                Object.entries(departmentCounts).map(([dept, count], idx) => (
-                  <div key={idx} className="space-y-1">
+                Object.entries(departmentCounts).map(([dept, count]) => (
+                  <div key={dept} className="space-y-1">
                     <div className="flex justify-between text-xs font-bold text-slate-700">
                       <span>{dept}</span>
                       <span>{count} app{count !== 1 ? 's' : ''}</span>
@@ -714,153 +749,164 @@ export default function RecruiterPortalPage() {
       {/* APPLICANT SCORECARD DRAWER */}
       {selectedApp && (() => {
         const stage = normalizeStatus(selectedApp.status);
+        const meta = STAGE_META[stage];
         const robloxName = getRobloxName(selectedApp);
         const info = roblox[robloxName.toLowerCase()];
         const ageDays = accountAgeDays(info?.created);
         const locked = stage === 'approved' || stage === 'blacklisted';
+        const entries =
+          selectedApp.form_data && typeof selectedApp.form_data === 'object'
+            ? Object.entries(selectedApp.form_data)
+            : [];
 
         return (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] flex items-center justify-end">
-            <div className="bg-white w-full max-w-2xl h-full shadow-2xl border-l border-slate-200 p-6 overflow-y-auto space-y-6 flex flex-col justify-between animate-in slide-in-from-right duration-200">
-              <div className="space-y-6">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase text-blue-900 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-md">
-                      {selectedApp.department || 'General'}
-                    </span>
-                    <h2 className="text-xl font-black text-slate-900 mt-1">{selectedApp.sub_department || 'Candidate Screening'}</h2>
-                  </div>
-                  <button
-                    onClick={() => setSelectedApp(null)}
-                    className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm transition"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+          <div
+            className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex justify-end"
+            onClick={() => setSelectedApp(null)}
+          >
+            <aside
+              className="w-full max-w-xl bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="p-6 border-b border-slate-100 flex items-start justify-between gap-4">
+                <div className="flex items-center gap-3.5">
                   {info?.avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={info.avatarUrl}
                       alt={`${robloxName} avatar`}
-                      className="w-16 h-16 rounded-full bg-white border border-slate-200 object-cover"
+                      className="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200 object-cover"
                     />
                   ) : (
-                    <div className="w-16 h-16 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 font-black text-xl">
-                      {(robloxName || '?').charAt(0).toUpperCase()}
+                    <div className="w-12 h-12 rounded-2xl bg-blue-900 text-white flex items-center justify-center font-black text-lg">
+                      {(robloxName || selectedApp.applicant_name || '?').charAt(0).toUpperCase()}
                     </div>
                   )}
-                  <div className="space-y-1">
-                    <div className="font-black text-slate-900 text-base">@{robloxName}</div>
-                    <div className="text-xs text-slate-500">
-                      {info === undefined
-                        ? 'Looking up Roblox account...'
-                        : info === null
-                        ? 'Roblox account not found'
-                        : `Account created ${info.created ? new Date(info.created).toLocaleDateString() : 'N/A'}`}
-                    </div>
-                    {ageDays !== null && ageDays < 30 && (
-                      <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-red-50 text-red-700 border border-red-200">
-                        ⚠ New account · {ageDays}d old
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-lg font-black text-slate-900">
+                        @{robloxName || selectedApp.applicant_name || 'Candidate'}
+                      </h3>
+                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${meta.pill}`}>
+                        {meta.label}
                       </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs">
-                  <div>
-                    <span className="text-slate-400 block font-medium">Candidate Name</span>
-                    <span className="font-bold text-slate-900 text-sm">{selectedApp.applicant_name}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block font-medium">Discord ID</span>
-                    <span className="font-mono text-slate-700">{selectedApp.applicant_id}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block font-medium">Tracking ID</span>
-                    <span className="font-mono text-slate-700">#{selectedApp.tracking_id || selectedApp.id}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block font-medium">Submitted</span>
-                    <span className="text-slate-700">{selectedApp.submitted_at ? new Date(selectedApp.submitted_at).toLocaleString() : 'N/A'}</span>
-                  </div>
-                  <div className="col-span-2">
-                    <span className="text-slate-400 block font-medium mb-1">HR Assigned</span>
-                    {renderClaim(selectedApp)}
-                  </div>
-                </div>
-
-                {/* QUESTIONNAIRE RESPONSES */}
-                <div className="space-y-4">
-                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Screening Questionnaire Responses</h3>
-
-                  {selectedApp.form_data && typeof selectedApp.form_data === 'object' ? (
-                    <div className="space-y-3">
-                      {Object.entries(selectedApp.form_data).map(([questionKey, answer]: [string, any], idx) => (
-                        <div key={idx} className="bg-slate-50/50 p-4 rounded-xl border border-slate-200/80 space-y-1">
-                          <p className="text-xs font-bold text-slate-700">{formatQuestionKey(questionKey)}</p>
-                          <p className="text-sm text-slate-900 bg-white p-3 rounded-lg border border-slate-200 whitespace-pre-wrap">
-                            {typeof answer === 'object' ? JSON.stringify(answer, null, 2) : String(answer)}
-                          </p>
-                        </div>
-                      ))}
                     </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {selectedApp.department || 'General'} · {selectedApp.sub_department || 'Role Application'}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setSelectedApp(null)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm transition"
+                  aria-label="Close scorecard"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="p-6 overflow-y-auto flex-1 space-y-6">
+                {/* Metadata & Roblox Verification */}
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
+                    <span className="text-slate-400 font-bold uppercase text-[10px]">Tracking ID</span>
+                    <div className="font-mono font-bold text-slate-900 mt-1">
+                      #{selectedApp.tracking_id || selectedApp.id.substring(0, 8)}
+                    </div>
+                  </div>
+                  <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
+                    <span className="text-slate-400 font-bold uppercase text-[10px]">Discord ID</span>
+                    <div className="font-mono font-bold text-slate-900 mt-1">
+                      {selectedApp.applicant_id || 'N/A'}
+                    </div>
+                  </div>
+                  <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
+                    <span className="text-slate-400 font-bold uppercase text-[10px]">Submitted</span>
+                    <div className="font-bold text-slate-900 mt-1">
+                      {selectedApp.submitted_at ? new Date(selectedApp.submitted_at).toLocaleString() : 'Recent'}
+                    </div>
+                  </div>
+                  <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
+                    <span className="text-slate-400 font-bold uppercase text-[10px]">Roblox Account</span>
+                    <div className="font-bold text-slate-900 mt-1">
+                      {info === undefined
+                        ? 'Checking...'
+                        : info === null
+                        ? 'Not found'
+                        : info.created
+                        ? `${new Date(info.created).toLocaleDateString()}${ageDays !== null ? ` (${ageDays}d)` : ''}`
+                        : `ID ${info.id}`}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Assignment Row */}
+                <div className="flex items-center justify-between bg-slate-50 px-4 py-3 rounded-2xl border border-slate-200/80">
+                  <span className="text-xs font-bold text-slate-600">Reviewer Assignment</span>
+                  {renderClaim(selectedApp)}
+                </div>
+
+                {/* Questionnaire Answers */}
+                <div className="space-y-3">
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    Questionnaire Responses
+                  </h4>
+                  {entries.length > 0 ? (
+                    entries.map(([key, value]) => (
+                      <div
+                        key={key}
+                        className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80 space-y-1.5"
+                      >
+                        <div className="text-xs font-bold text-slate-700">{formatQuestionKey(key)}</div>
+                        <div className="text-sm text-slate-900 bg-white p-3 rounded-xl border border-slate-200 whitespace-pre-wrap">
+                          {typeof value === 'object' && value !== null
+                            ? JSON.stringify(value, null, 2)
+                            : String(value ?? '—')}
+                        </div>
+                      </div>
+                    ))
                   ) : (
-                    <p className="text-xs text-slate-500 italic bg-slate-50 p-4 rounded-xl border border-slate-200">
-                      No structured questionnaire data recorded.
+                    <p className="text-xs text-slate-500 italic bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                      No questionnaire data attached to this submission.
                     </p>
                   )}
                 </div>
               </div>
 
-              {/* FOOTER ACTIONS */}
-              <div className="border-t border-slate-100 pt-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider ${STAGE_META[stage].pill}`}>
-                    {STAGE_META[stage].label}
-                  </span>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      disabled={actionLoading || locked}
-                      onClick={() => updateStatus(selectedApp.id, 'approved')}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      disabled={actionLoading}
-                      onClick={() => updateStatus(selectedApp.id, 'rejected')}
-                      className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl transition shadow-sm disabled:opacity-50"
-                    >
-                      Reject
-                    </button>
-                  </div>
-                </div>
+              {/* Drawer Footer Controls */}
+              <div className="p-5 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+                <select
+                  aria-label="Change candidate stage"
+                  disabled={actionLoading}
+                  value={stage}
+                  onChange={(e) => updateStatus(selectedApp.id, e.target.value)}
+                  className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900/20 disabled:opacity-50"
+                >
+                  <option value="pending">Pending</option>
+                  <option value="background_check">Background Check</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="blacklisted">Blacklisted</option>
+                </select>
 
                 <div className="flex items-center gap-2">
                   <button
-                    disabled={actionLoading}
-                    onClick={() => updateStatus(selectedApp.id, 'background_check')}
-                    className="flex-1 px-4 py-2 bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 font-bold text-xs rounded-xl transition disabled:opacity-50"
+                    disabled={actionLoading || locked}
+                    onClick={() => updateStatus(selectedApp.id, 'approved')}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    Send to Background Check
+                    Approve Candidate
                   </button>
                   <button
-                    disabled={actionLoading}
-                    onClick={() => {
-                      if (window.confirm(`Blacklist ${robloxName}? They will be flagged as blacklisted in the pipeline.`)) {
-                        updateStatus(selectedApp.id, 'blacklisted');
-                      }
-                    }}
-                    className="flex-1 px-4 py-2 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl transition disabled:opacity-50"
+                    onClick={() => setSelectedApp(null)}
+                    className="px-4 py-2 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl transition"
                   >
-                    Blacklist
+                    Done
                   </button>
                 </div>
               </div>
-            </div>
+            </aside>
           </div>
         );
       })()}
